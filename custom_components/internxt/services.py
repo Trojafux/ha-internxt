@@ -187,6 +187,13 @@ def _internxt_error(
 async def _async_upload(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:
     entry = _loaded_entry(hass, call.data[CONF_CONFIG_ENTRY_ID])
     folder_path = _clean_folder(call.data[CONF_DESTINATION_FOLDER])
+    protected = backup_folder_path(entry.data)
+    if is_inside(folder_path.casefold(), protected.casefold()):
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="backup_folder_protected",
+            translation_placeholders={"path": folder_path, "folder": protected},
+        )
     files = await hass.async_add_executor_job(
         _check_files, hass, call.data[CONF_FILENAME]
     )
@@ -254,7 +261,7 @@ async def _async_delete(hass: HomeAssistant, call: ServiceCall) -> ServiceRespon
     backup_folder = backup_folder_path(entry.data)
     targets = [PurePosixPath("/" + _clean_folder(raw)) for raw in call.data[CONF_PATH]]
     for raw, target in zip(call.data[CONF_PATH], targets, strict=True):
-        if is_inside(str(target), backup_folder):
+        if is_inside(str(target).casefold(), backup_folder.casefold()):
             # Backups are managed by Home Assistant's backup settings (retention).
             raise ServiceValidationError(
                 translation_domain=DOMAIN,

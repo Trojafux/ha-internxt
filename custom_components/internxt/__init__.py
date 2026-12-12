@@ -39,6 +39,7 @@ from .const import (
     UPGRADE_URL,
 )
 from .coordinator import InternxtStorageCoordinator
+from .health import BackupHealth
 from .paths import InvalidFolderPath, backup_folder_path
 
 _LOGGER = logging.getLogger(__name__)
@@ -54,6 +55,7 @@ class InternxtRuntimeData:
     client: InternxtClient
     folder_uuid: str
     coordinator: InternxtStorageCoordinator
+    health: BackupHealth
 
 
 type InternxtConfigEntry = ConfigEntry[InternxtRuntimeData]
@@ -81,8 +83,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: InternxtConfigEntry) -> 
     client.set_credentials(
         Credentials(token=entry.data[CONF_TOKEN], mnemonic=entry.data[CONF_MNEMONIC])
     )
+    health = BackupHealth(hass, entry.entry_id)
+    await health.restore()
     try:
-        await async_refresh_token(hass, entry, client)
+        await async_refresh_token(hass, entry, client, health)
         folder_uuid = await client.ensure_folder_path(
             client.user.root_folder_uuid, folder_path
         )
@@ -103,7 +107,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: InternxtConfigEntry) -> 
 
     coordinator = InternxtStorageCoordinator(hass, entry, client)
     entry.runtime_data = InternxtRuntimeData(
-        client=client, folder_uuid=folder_uuid, coordinator=coordinator
+        client=client, folder_uuid=folder_uuid, coordinator=coordinator, health=health
     )
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     # Storage sensors are extras: read usage in the background so a slow answer
@@ -138,15 +142,30 @@ async def async_unload_entry(hass: HomeAssistant, entry: InternxtConfigEntry) ->
 
 
 async def async_refresh_token(
-    hass: HomeAssistant, entry: InternxtConfigEntry, client: InternxtClient
+    hass: HomeAssistant, entry: InternxtConfigEntry, client: InternxtClient,
+    health: BackupHealth | None = None,
 ) -> None:
     """Refresh the token and store the new one right away (it changes on every refresh)."""
-    await client.refresh()
+    if health is None:
+        runtime = getattr(entry, "runtime_data", None)
+        health = runtime.health if runtime and runtime.client is client else None
+    try:
+        await client.refresh()
+    except (InternxtError, TimeoutError):
+        if health:
+            health.refresh_status = "failed"
+            health.changed()
+        raise
     token = client.credentials.token
     if token != entry.data[CONF_TOKEN]:
         hass.config_entries.async_update_entry(
             entry, data={**entry.data, CONF_TOKEN: token}
         )
+        if health:
+            health.last_rotation = dt_util.utcnow()
+    if health:
+        health.refresh_status = "ok"
+        health.changed(accessed=True)
 
 
 async def async_ensure_fresh_token(

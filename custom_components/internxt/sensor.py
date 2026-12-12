@@ -4,6 +4,13 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import timedelta
+
+from homeassistant.const import UnitOfTime
+from homeassistant.core import callback
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.util import dt as dt_util
 
 from homeassistant.components.sensor import (
     SensorDeviceClass,
@@ -70,6 +77,7 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up the storage sensors."""
+    async_add_entities(InternxtHealthSensor(entry, key) for key in HEALTH_KEYS)
     coordinator = entry.runtime_data.coordinator
     async_add_entities(
         InternxtStorageSensor(coordinator, description) for description in SENSORS
@@ -107,3 +115,67 @@ class InternxtStorageSensor(
         if self.coordinator.data is None:
             return None
         return self.entity_description.value_fn(self.coordinator.data)
+
+
+HEALTH_KEYS = (
+    "status", "last_upload", "last_access", "last_rotation", "token_expires",
+    "token_remaining", "last_size", "backup_count", "verification", "orphans",
+    "failures", "retries", "refresh_status", "retention_status", "last_error",
+)
+
+
+class InternxtHealthSensor(SensorEntity):
+    """Report backup health even when the optional storage endpoint fails."""
+
+    _attr_has_entity_name = True
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_should_poll = False
+
+    def __init__(self, entry: InternxtConfigEntry, key: str) -> None:
+        self.runtime = entry.runtime_data
+        self.key = key
+        self._attr_translation_key = key
+        self._attr_unique_id = f"{entry.unique_id}_{key}"
+        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, str(entry.unique_id))})
+        if key in ("last_upload", "last_access", "last_rotation", "token_expires"):
+            self._attr_device_class = SensorDeviceClass.TIMESTAMP
+        elif key == "last_size":
+            self._attr_device_class = SensorDeviceClass.DATA_SIZE
+            self._attr_native_unit_of_measurement = UnitOfInformation.BYTES
+        elif key == "token_remaining":
+            self._attr_device_class = SensorDeviceClass.DURATION
+            self._attr_native_unit_of_measurement = UnitOfTime.HOURS
+        elif key in ENUMS:
+            self._attr_device_class = SensorDeviceClass.ENUM
+            self._attr_options = ENUMS[key]
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self.async_on_remove(async_dispatcher_connect(
+            self.hass, self.runtime.health.signal, self.async_write_ha_state
+        ))
+        if self.key == "token_remaining":
+            @callback
+            def tick(now):
+                self.async_write_ha_state()
+
+            self.async_on_remove(async_track_time_interval(self.hass, tick, timedelta(minutes=5)))
+
+    @property
+    def native_value(self):
+        if self.key == "token_expires":
+            return self.runtime.client.token_expires_at
+        if self.key == "token_remaining":
+            expiry = self.runtime.client.token_expires_at
+            if expiry is None:
+                return None
+            return round(max(0, (expiry - dt_util.utcnow()).total_seconds()) / 3600, 2)
+        return getattr(self.runtime.health, self.key)
+
+
+ENUMS = {
+    "status": ["idle", "uploading", "verified", "failed"],
+    "verification": ["unknown", "pending", "unconfirmed", "mismatch", "size_metadata", "sha256"],
+    "refresh_status": ["unknown", "ok", "failed"],
+    "retention_status": ["idle", "ok", "failed"],
+}

@@ -23,6 +23,15 @@ async def async_get_config_entry_diagnostics(
     runtime = getattr(entry, "runtime_data", None)
     if runtime is None:
         return result
+    result["backup_health"] = {
+        key: getattr(runtime.health, key) for key in (
+            "status", "verification", "failures", "retries", "last_error",
+            "backup_count", "orphans", "retention_status", "refresh_status", "last_size"
+        )
+    }
+    for key in ("last_access", "last_rotation", "last_upload"):
+        value = getattr(runtime.health, key)
+        result["backup_health"][key] = value.isoformat() if value else None
     client = runtime.client
     expires = client.token_expires_at
     result["token_expires_at"] = expires.isoformat() if expires else None
@@ -40,5 +49,5 @@ async def async_get_config_entry_diagnostics(
             "total_bytes": sum(f.size for f in files),
         }
     except InternxtError as err:
-        result["error"] = f"{type(err).__name__}: {err}"
+        result["error"] = type(err).__name__
     return result

@@ -5,19 +5,19 @@
     "computers_network.cloud_developer_tools"
   ],
   "codeowners": [
-    "@TheRealSimon42"
+    "@Trojafux"
   ],
   "config_flow": true,
   "dependencies": [
     "http"
   ],
-  "documentation": "https://github.com/TheRealSimon42/ha-internxt",
+  "documentation": "https://github.com/Trojafux/ha-internxt",
   "integration_type": "service",
   "iot_class": "cloud_polling",
-  "issue_tracker": "https://github.com/TheRealSimon42/ha-internxt/issues",
+  "issue_tracker": "https://github.com/Trojafux/ha-internxt/issues",
   "loggers": [
     "custom_components.internxt"
   ],
   "requirements": [],
-  "version": "0.2.0"
+  "version": "0.3.0-beta.1"
 }

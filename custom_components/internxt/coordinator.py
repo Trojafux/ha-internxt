@@ -54,6 +54,7 @@ class InternxtStorageCoordinator(DataUpdateCoordinator[StorageInfo]):
             usage, limit = await asyncio.gather(
                 self.client.usage(), self.client.limit()
             )
+            self.config_entry.runtime_data.health.changed(accessed=True)
             return StorageInfo(
                 used=int(usage["total"]), total=int(limit["maxSpaceBytes"])
             )

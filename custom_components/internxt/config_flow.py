@@ -14,7 +14,9 @@ from homeassistant.config_entries import (
     ConfigEntryState,
     ConfigFlow,
     ConfigFlowResult,
+    OptionsFlow,
 )
+from homeassistant.core import callback
 from homeassistant.const import CONF_CODE, CONF_EMAIL, CONF_PASSWORD
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
@@ -23,6 +25,7 @@ from homeassistant.helpers.selector import (
     TextSelectorType,
 )
 
+from .policy import DEFAULTS, ARCHIVE, STANDARD, TRASH
 from . import InternxtConfigEntry, async_ensure_fresh_token
 from .aiointernxt import (
     Credentials,
@@ -92,6 +95,11 @@ class InternxtConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle a config flow for Internxt."""
 
     VERSION = 1
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: InternxtConfigEntry) -> OptionsFlow:
+        return BackupOptionsFlow()
 
     def __init__(self) -> None:
         self._email: str | None = None
@@ -353,3 +361,26 @@ class InternxtConfigFlow(ConfigFlow, domain=DOMAIN):
             errors["base"] = "preflight_failed"
             return False
         return True
+
+
+class BackupOptionsFlow(OptionsFlow):
+    """Apply policy changes to the next backup operation without re-login."""
+
+    async def async_step_init(self, user_input=None) -> ConfigFlowResult:
+        if user_input is not None:
+            return self.async_create_entry(title="", data=user_input)
+        current = {**DEFAULTS, **self.config_entry.options}
+        return self.async_show_form(
+            step_id="init",
+            data_schema=vol.Schema({
+                vol.Required("deletion_mode", default=current["deletion_mode"]):
+                    vol.In([ARCHIVE, TRASH, STANDARD]),
+                vol.Required("archive_days", default=current["archive_days"]):
+                    vol.All(vol.Coerce(int), vol.Range(min=0, max=3650)),
+                vol.Required("minimum_copies", default=current["minimum_copies"]):
+                    vol.All(vol.Coerce(int), vol.Range(min=1, max=1000)),
+                vol.Required("full_verify", default=current["full_verify"]): bool,
+                vol.Required("upload_retries", default=current["upload_retries"]):
+                    vol.All(vol.Coerce(int), vol.Range(min=0, max=3)),
+            }),
+        )
