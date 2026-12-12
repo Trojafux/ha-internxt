@@ -1,3 +1,17 @@
+# Internxt für Home Assistant · Trojafux
+
+Entwicklungsstand auf Basis von [Simon42s Integration](https://github.com/TheRealSimon42/ha-internxt). Noch kein Praxistest mit einem echten Konto. Der Fork verwendet ebenfalls die Domain `internxt`. Original und Fork können daher nicht gleichzeitig installiert werden. Für Tests einen eigenen leeren Ordner abseits aller Rclone-Jobs wählen und die bisherige Sicherung weiterlaufen lassen.
+
+## Schutz und Kontrolle
+
+- **Archiv** ist voreingestellt. Der Agent lehnt Löschaufträge von Home Assistant ab. Eine automatische Begrenzung für dieses Ziel in HA kann deshalb Fehlermeldungen auslösen. Sie sollte bei Archivbetrieb ausgeschaltet bleiben. Der Schutz gilt innerhalb der Integration. Andere Clients können weiterhin löschen.
+- **Aufbewahrung im Archiv** ist mit 0 Tagen ausgeschaltet. Bei aktiviertem Zeitlimit verschiebt der Agent erst nach einem geprüften Upload ältere Sicherungen in den Papierkorb. Er berücksichtigt nur lokal protokollierte, unveränderte Datei-Paare im Zielordner und behält mindestens die konfigurierte Anzahl (Vorgabe 5). Maßgeblich ist der Zeitpunkt der Uploadprüfung. Der Papierkorb kann Speicher belegen.
+- **Papierkorb** führt HA-Löschaufträge reversibel aus. **Standard** erlaubt endgültiges Löschen wie im Original. Die Mindestanzahl gilt nur für die eigene Archivbereinigung.
+- **Uploadprüfung** kontrolliert Dateigrößen und liest die JSON-Metadaten zurück. Optional prüft ein vollständiger Download den SHA-256-Wert. Das kostet zusätzliches Datenvolumen. Bei vorübergehenden Verbindungsfehlern sind zwei Wiederholungen voreingestellt.
+- **Diagnose** trennt den letzten Zugriff, den letzten bestätigten Upload und die Token-Erneuerung. Für einen Langzeittest mit 2FA die ursprüngliche Ablaufzeit festhalten, eine Tokenrotation mit späterem Ablauf beobachten und nach der alten Frist erneut den Cloudzugriff prüfen. Nach einem Neustart ohne Neuanmeldung wiederholen. Keine Tokenwerte weitergeben.
+
+Vor produktiver Nutzung ein verschlüsseltes Testbackup hochladen, aus der Cloud herunterladen und auf einem separaten Testsystem mit dem Notfallschlüssel wiederherstellen. Eine erfolgreiche Uploadprüfung allein belegt keine Wiederherstellbarkeit.
+
 # Internxt for Home Assistant
 
 Store your Home Assistant backups end-to-end encrypted in [Internxt Drive](https://internxt.com/simon42).
@@ -7,12 +21,6 @@ Store your Home Assistant backups end-to-end encrypted in [Internxt Drive](https
 > **Requires Internxt Ultimate or Pro Business.** Other plans do not allow access by third-party apps; setup tells you if your plan doesn't fit.
 > **Voraussetzung: Internxt Ultimate oder Pro Business.** Get Internxt: https://internxt.com/simon42
 
-## 🙋 Maintainers wanted / Maintainer gesucht
-
-Building an integration is the easy part, keeping it working when Internxt or Home Assistant change is the real work. If you'd like to help maintain this integration, [open a maintainer request](../../issues/new?template=maintainer.yml) and we'll add you as a collaborator.
-
-Eine Integration zu bauen ist der leichte Teil, sie am Laufen zu halten die eigentliche Arbeit. Wenn du mitpflegen möchtest, [stell eine Maintainer-Anfrage](../../issues/new?template=maintainer.yml), dann tragen wir dich als Mitwirkenden ein.
-
 ## Features
 
 - Internxt as a backup location in **Settings → System → Backups** (Home Assistant 2026.4 or newer), in a folder path of your choice
@@ -20,7 +28,7 @@ Eine Integration zu bauen ist der leichte Teil, sie am Laufen zu halten die eige
 - Client-side AES-256-CTR encryption in Internxt's own format: backups can also be downloaded in the Internxt web or desktop app
 - Login with two-factor authentication; the password is used once and never stored
 - Integrity check on every download, free-space check before every upload
-- Old backups are deleted permanently (not to the trash), so retention frees space
+- Archive protection by default, with optional trash or permanent deletion
 - Diagnostics with e-mail, token and account key redacted; English and German
 - **Actions** `internxt.upload` and `internxt.delete`: upload files from Home Assistant (for example camera snapshots from an automation) and delete them again, to the Internxt trash by default
 - **Storage sensors**: used, free and total storage plus usage in percent
@@ -47,12 +55,12 @@ Files must be in a folder Home Assistant may read, like `/media` or `/config/www
 
 ## Installation
 
-[![Open this repository in your Home Assistant](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=TheRealSimon42&repository=ha-internxt&category=integration)
+[![Open this repository in your Home Assistant](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Trojafux&repository=ha-internxt&category=integration)
 
-**Marketplace (Home Assistant 2026.11 and newer):** click the button above, or add `https://github.com/TheRealSimon42/ha-internxt` as a repository from a link in **Settings → Marketplace**, install **Internxt**, restart Home Assistant.
+**Marketplace (Home Assistant 2026.11 and newer):** click the button above, or add `https://github.com/Trojafux/ha-internxt` as a repository from a link in **Settings → Marketplace**, install **Internxt**, restart Home Assistant.
 
 <!-- ha-marketplace:exclude-start -->
-**HACS (Home Assistant before 2026.11):** HACS → ⋮ → *Custom repositories* → add `https://github.com/TheRealSimon42/ha-internxt` as type *Integration*, install **Internxt**, restart Home Assistant.
+**HACS (Home Assistant before 2026.11):** HACS → ⋮ → *Custom repositories* → add `https://github.com/Trojafux/ha-internxt` as type *Integration*, install **Internxt**, restart Home Assistant.
 <!-- ha-marketplace:exclude-end -->
 
 **Manual:** copy `custom_components/internxt` into `config/custom_components/` and restart Home Assistant.
@@ -71,7 +79,7 @@ Open the three-dot menu of the integration and choose **Reconfigure**. Home Assi
 
 ### Several Home Assistant instances on one Internxt account
 
-Give every instance **its own folder**, for example `Backups/House 1` and `Backups/House 2`. Instances that share a folder list each other's backups, and the names do not tell you which instance they belong to. Automatic retention only deletes an instance's own backups, but deleting one by hand works across instances.
+Give every instance **its own folder**, for example `Backups/House 1` and `Backups/House 2`. Instances that share a folder list each other's backups, and the names do not tell you which instance they belong to. Manual deletion outside archive mode can affect other instances.
 
 ## Good to know
 
