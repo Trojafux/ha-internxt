@@ -119,13 +119,16 @@
       "message": "{name} kommt mehrfach vor; in einem Internxt-Ordner müssen Dateinamen eindeutig sein."
     },
     "backup_folder_protected": {
-      "message": "{path} liegt im Backup-Ordner {folder}. Backups bitte unter Einstellungen → System → Backups löschen, damit Home Assistant den Überblick behält."
+      "message": "Die Aktion für {path} ist im geschützten Backup-Ordner {folder} gesperrt."
     },
     "overwrite_incomplete": {
       "message": "Die neue Fassung von {path} liegt als {temp} in Internxt, die alte im Papierkorb, aber das Umbenennen ist fehlgeschlagen ({error}). Benenne {temp} in Internxt um."
     },
     "invalid_backup_folder": {
       "message": "Der gespeicherte Backup-Ordner „{folder}“ ist kein gültiger Pfad. Ändere ihn über „Neu konfigurieren“ im Menü der Integration."
+    },
+    "archive_protected": {
+      "message": "Der Archivmodus schützt diese Cloud-Sicherung vor dem Löschen."
     }
   },
   "entity": {
@@ -141,6 +144,75 @@
       },
       "storage_used_percent": {
         "name": "Speicher belegt (Prozent)"
+      },
+      "status": {
+        "name": "Backupstatus",
+        "state": {
+          "idle": "Inaktiv",
+          "uploading": "Upload läuft",
+          "verified": "Geprüft",
+          "failed": "Fehler"
+        }
+      },
+      "last_upload": {
+        "name": "Letzter bestätigter Upload"
+      },
+      "last_access": {
+        "name": "Letzter Cloud-Zugriff"
+      },
+      "last_rotation": {
+        "name": "Letzte Token-Erneuerung"
+      },
+      "token_expires": {
+        "name": "Token gültig bis"
+      },
+      "token_remaining": {
+        "name": "Token-Restlaufzeit"
+      },
+      "last_size": {
+        "name": "Letzte Backup-Größe"
+      },
+      "backup_count": {
+        "name": "Backup-Paare"
+      },
+      "verification": {
+        "name": "Upload-Prüfung",
+        "state": {
+          "unknown": "Unbekannt",
+          "pending": "Prüfung läuft",
+          "unconfirmed": "Unbestätigt",
+          "mismatch": "Abweichung",
+          "size_metadata": "Größe und Metadaten geprüft",
+          "sha256": "SHA-256 geprüft"
+        }
+      },
+      "orphans": {
+        "name": "Archive ohne Metadaten"
+      },
+      "failures": {
+        "name": "Fehlgeschlagene Uploads"
+      },
+      "retries": {
+        "name": "Wiederholungen beim letzten Upload"
+      },
+      "refresh_status": {
+        "name": "Token-Aktualisierung",
+        "state": {
+          "unknown": "Unbekannt",
+          "ok": "Erfolgreich",
+          "failed": "Fehler"
+        }
+      },
+      "retention_status": {
+        "name": "Archivbereinigung",
+        "state": {
+          "idle": "Inaktiv",
+          "ok": "Erfolgreich",
+          "failed": "Fehler"
+        }
+      },
+      "last_error": {
+        "name": "Letzter Upload-Fehlertyp"
       }
     }
   },
@@ -182,6 +254,21 @@
         "permanently": {
           "name": "Endgültig löschen",
           "description": "Sofort löschen statt in den Papierkorb verschieben. Das lässt sich nicht rückgängig machen."
+        }
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Backup-Schutz",
+        "description": "archive blockiert Löschungen durch Home Assistant. Die Archivdauer gilt nur hier. Nach einem geprüften Upload werden ältere geprüfte Paare unter Beachtung der Mindestanzahl in den Papierkorb verschoben. trash verschiebt auf Anforderung von Home Assistant in den Papierkorb. standard löscht endgültig, auch bei automatischer Aufbewahrung. Die Vollprüfung benötigt einen zusätzlichen Download pro Backup.",
+        "data": {
+          "deletion_mode": "Löschmodus",
+          "archive_days": "Archivdauer in Tagen (0 = unbegrenzt)",
+          "minimum_copies": "Mindestens geschützte Kopien",
+          "full_verify": "Vollständig herunterladen und SHA-256 prüfen",
+          "upload_retries": "Zusätzliche Versuche pro Schritt"
         }
       }
     }

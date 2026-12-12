@@ -119,13 +119,16 @@
       "message": "{name} appears more than once; Internxt folders need unique file names."
     },
     "backup_folder_protected": {
-      "message": "{path} is in the backup folder {folder}. Delete backups in Settings → System → Backups instead, so Home Assistant keeps track of them."
+      "message": "This action on {path} is blocked in the protected backup folder {folder}."
     },
     "overwrite_incomplete": {
       "message": "The new version of {path} was uploaded as {temp}, the old version is in the Internxt trash, but renaming failed ({error}). Rename {temp} in Internxt."
     },
     "invalid_backup_folder": {
       "message": "The stored backup folder \"{folder}\" is not a valid path. Change it with Reconfigure in the integration's menu."
+    },
+    "archive_protected": {
+      "message": "Archive mode protects this cloud backup from deletion."
     }
   },
   "entity": {
@@ -141,6 +144,75 @@
       },
       "storage_used_percent": {
         "name": "Storage used percentage"
+      },
+      "status": {
+        "name": "Backup status",
+        "state": {
+          "idle": "Idle",
+          "uploading": "Uploading",
+          "verified": "Verified",
+          "failed": "Failed"
+        }
+      },
+      "last_upload": {
+        "name": "Last verified upload"
+      },
+      "last_access": {
+        "name": "Last cloud access"
+      },
+      "last_rotation": {
+        "name": "Last token rotation"
+      },
+      "token_expires": {
+        "name": "Token expiry"
+      },
+      "token_remaining": {
+        "name": "Token lifetime remaining"
+      },
+      "last_size": {
+        "name": "Last backup size"
+      },
+      "backup_count": {
+        "name": "Backup pairs"
+      },
+      "verification": {
+        "name": "Upload verification",
+        "state": {
+          "unknown": "Unknown",
+          "pending": "Pending",
+          "unconfirmed": "Unconfirmed",
+          "mismatch": "Mismatch",
+          "size_metadata": "Size and metadata verified",
+          "sha256": "SHA-256 verified"
+        }
+      },
+      "orphans": {
+        "name": "Archives without metadata"
+      },
+      "failures": {
+        "name": "Failed uploads"
+      },
+      "retries": {
+        "name": "Latest upload retries"
+      },
+      "refresh_status": {
+        "name": "Token refresh",
+        "state": {
+          "unknown": "Unknown",
+          "ok": "Ok",
+          "failed": "Failed"
+        }
+      },
+      "retention_status": {
+        "name": "Archive cleanup",
+        "state": {
+          "idle": "Idle",
+          "ok": "Ok",
+          "failed": "Failed"
+        }
+      },
+      "last_error": {
+        "name": "Last upload error type"
       }
     }
   },
@@ -182,6 +254,21 @@
         "permanently": {
           "name": "Delete permanently",
           "description": "Delete right away instead of moving to the trash. This cannot be undone."
+        }
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Backup protection",
+        "description": "archive blocks Home Assistant deletions. Only this mode applies the age and copy limits after verified uploads and sends expired verified pairs to trash. trash honors Home Assistant deletions via trash. standard permanently deletes on request, including automatic retention. Full verification downloads the entire archive again.",
+        "data": {
+          "deletion_mode": "Deletion mode",
+          "archive_days": "Archive days (0 = unlimited)",
+          "minimum_copies": "Minimum protected copies",
+          "full_verify": "Download entire archive and verify SHA-256",
+          "upload_retries": "Extra attempts per step"
         }
       }
     }
