@@ -146,6 +146,7 @@ async def test_partially_failed_delete_can_be_retried(
     await _upload(agent, BACKUP)
     await _upload(agent, OTHER)
     meta = _metadata_of(fake_client, BACKUP.backup_id)
+    hass.config_entries.async_update_entry(setup_integration, options={"deletion_mode": "standard"})
     _fail_metadata_delete_once(monkeypatch, fake_client, meta.uuid)
     _expire(agent)
 

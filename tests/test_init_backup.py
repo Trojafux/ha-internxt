@@ -137,6 +137,7 @@ async def test_upload_list_download_delete(
     stream = await agent.async_download_backup("abc123")
     assert b"".join([c async for c in stream]) == DATA
 
+    hass.config_entries.async_update_entry(setup_integration, options={"deletion_mode": "standard"})
     await agent.async_delete_backup("abc123")
     assert fake_client.files == {}
     with pytest.raises(BackupNotFound):
@@ -149,6 +150,7 @@ async def test_metadata_failure_removes_tar(
     hass: HomeAssistant, setup_integration: MockConfigEntry, fake_client: FakeClient
 ) -> None:
     agent = _agent(hass, setup_integration)
+    hass.config_entries.async_update_entry(setup_integration, options={"deletion_mode": "standard"})
     fake_client.upload_error_for = ".json"
     with pytest.raises(BackupAgentError):
         await _upload(agent)
