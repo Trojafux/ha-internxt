@@ -44,6 +44,7 @@ jobs:
         include:
           - ha: "2026.10" # pytest-homeassistant-custom-component
           - ha: "2026.11.2" # pytest-homeassistant, shipped by Home Assistant since 2026.11
+          - ha: "2026.12.2"
     steps:
       - uses: actions/checkout@v7.0.1
         with:
